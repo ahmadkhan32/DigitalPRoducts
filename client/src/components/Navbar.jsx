@@ -16,13 +16,18 @@ export default function Navbar() {
   useEffect(() => setMenuOpen(false), [pathname]);
 
   const navLinks = [
-    { href: '/',         label: 'Home'       },
-    { href: '/tools',    label: 'AI Tools'   },
-    { href: '/products', label: 'Products'   },
-    { href: '/games',    label: 'Games'      },
-    { href: '/guides',   label: 'Guides'     },
-    { href: '/about',    label: 'About'      },
-    { href: '/contact',  label: 'Contact'    },
+    { href: '/',                 label: 'Home'             },
+    { href: '/tools',            label: 'Tools'            },
+    { href: '/ai-tools',         label: 'AI Tools'         },
+    { href: '/apps',             label: 'Apps'             },
+    { href: '/websites',         label: 'Websites'         },
+    { href: '/games',            label: 'Games'            },
+    { href: '/digital-products', label: 'Digital Products' },
+    { href: '/services',         label: 'Services'         },
+    { href: '/guides',           label: 'Guides / Blog'    },
+    { href: '/shop',             label: 'Shop'             },
+    { href: '/about',            label: 'About'            },
+    { href: '/contact',          label: 'Contact'          },
   ];
 
   return (
@@ -31,7 +36,7 @@ export default function Navbar() {
         {/* Logo */}
         <Link to="/" className="navbar-logo">
           <span className="logo-icon">⚡</span>
-          <span className="logo-text">Waris <span className="grad">Digital Hub</span></span>
+          <span className="logo-text">Digital <span className="grad">Hub</span></span>
         </Link>
 
         {/* Desktop Nav */}
@@ -45,20 +50,29 @@ export default function Navbar() {
               {label}
             </Link>
           ))}
+          {/* Mobile-only additional menu items */}
+          <div className="mobile-only-actions" style={{ display: 'none', width: '100%', flexDirection: 'column', gap: 6, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+            <Link to="/submit-product" className="nav-link">🚀 Submit Product</Link>
+            <Link to="/admin" className="nav-link">⚡ Admin Dashboard</Link>
+            <Link to="/login" className="nav-link">👤 Login / Signup</Link>
+          </div>
         </nav>
 
         {/* Actions */}
         <div className="navbar-actions">
-          <Link to="/submit" className="btn btn-ghost" style={{ fontSize: 13 }}>
+          <Link to="/submit-product" className="btn btn-ghost" style={{ fontSize: 13, padding: '7px 12px' }}>
             Submit Product
           </Link>
-          <Link to="/login" className="btn btn-primary" style={{ fontSize: 13 }}>
-            Sign In
+          <Link to="/admin" className="btn btn-ghost" style={{ fontSize: 13, padding: '7px 12px' }}>
+            Admin
+          </Link>
+          <Link to="/login" className="btn btn-primary" style={{ fontSize: 13, padding: '7px 14px' }}>
+            Login / Signup
           </Link>
           <button
             className={`hamburger ${menuOpen ? 'open' : ''}`}
             onClick={() => setMenuOpen(v => !v)}
-            aria-label="Toggle menu"
+            aria-label="Toggle navigation menu"
           >
             <span /><span /><span />
           </button>
