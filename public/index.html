@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Waris Digital Hub — Scraper Dashboard</title>
+  <meta name="description" content="Web scraping analysis dashboard for Waris Digital Hub. Displays crawl results, site structure, and scraped records.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    /* ═══════════════════════════════════════════════════════════════════════
+       EXACT COLOR SCHEME — extracted from live CSS of httpswarisalidigitalhub.com
+       ═══════════════════════════════════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      /* Backgrounds — exact values from live site */
+      --bg:        #060912;
+      --bg-2:      #0a0e1a;
+      --bg-3:      #0f1424;
+
+      /* Surfaces */
+      --surface:   rgba(255,255,255,.04);
+      --surface-2: rgba(255,255,255,.06);
+
+      /* Borders */
+      --border:    rgba(255,255,255,.08);
+      --border-2:  rgba(255,255,255,.14);
+
+      /* Text */
+      --txt:   #e8edf7;
+      --txt-2: #a3aec4;
+      --txt-3: #6b768f;
+
+      /* Brand colours — exact hex from :root */
+      --blue:    #3b82f6;
+      --blue-2:  #60a5fa;
+      --purple:  #8b5cf6;
+      --purple-2:#a78bfa;
+      --cyan:    #22d3ee;
+      --green:   #34d399;
+      --amber:   #fbbf24;
+      --red:     #f87171;
+
+      /* Gradients — exact from live site */
+      --grad:   linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+      --grad-2: linear-gradient(135deg, #22d3ee 0%, #3b82f6 50%, #8b5cf6 100%);
+
+      /* Effects */
+      --radius:    16px;
+      --radius-sm: 10px;
+      --radius-lg: 24px;
+      --shadow:    0 10px 40px -10px rgba(0,0,0,.6);
+      --glow-b:    0 0 40px -8px rgba(59,130,246,.5);
+      --glow-p:    0 0 40px -8px rgba(139,92,246,.5);
+
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--font);
+      background:  var(--bg);
+      color:       var(--txt);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* Background radial glow — same as live site */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: -2;
+      background:
+        radial-gradient(900px 500px at 12% -5%,  rgba(59,130,246,.16),  transparent 60%),
+        radial-gradient(800px 500px at 88%   0%,  rgba(139,92,246,.14),  transparent 60%),
+        radial-gradient(700px 600px at 50% 110%,  rgba(34,211,238,.07),  transparent 60%);
+      pointer-events: none;
+    }
+
+    /* Grid pattern — same as live site */
+    body::after {
+      content: '';
+      position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 80%);
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button { cursor: pointer; border: none; background: none; font: inherit; color: inherit; }
+
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 8px; }
+
+    /* ── Layout ───────────────────────────────────────────────────────────── */
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+
+    /* ── Header — exact style from live site ────────────────────────────── */
+    .header {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(6,9,18,.72);
+      backdrop-filter: blur(20px) saturate(160%);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      display: flex; align-items: center; gap: 20px; height: 68px;
+    }
+    .logo { display: flex; align-items: center; gap: 11px; flex-shrink: 0; }
+    .logo-mark {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: var(--grad);
+      display: grid; place-items: center;
+      font-weight: 800; font-size: 15px; color: #fff;
+      box-shadow: var(--glow-b); position: relative;
+    }
+    .logo-mark::after {
+      content: ''; position: absolute; inset: -2px; border-radius: 14px;
+      background: var(--grad); filter: blur(12px); opacity: .5; z-index: -1;
+    }
+    .logo-name { font-weight: 800; font-size: 15.5px; letter-spacing: -.3px; }
+    .logo-tag  { font-size: 9.5px; color: var(--txt-3); letter-spacing: .5px; text-transform: uppercase; font-weight: 600; }
+
+    .header-badge {
+      margin-left: auto;
+      padding: 6px 14px; border-radius: 99px;
+      background: rgba(52,211,153,.1); border: 1px solid rgba(52,211,153,.25);
+      font-size: 12px; font-weight: 600; color: var(--green);
+      display: flex; align-items: center; gap: 7px;
+    }
+    .dot-pulse {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--green); box-shadow: 0 0 10px var(--green);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    /* ── Hero ────────────────────────────────────────────────────────────── */
+    .hero {
+      padding: 56px 0 40px;
+      text-align: center;
+    }
+    .eyebrow {
+      display: inline-block;
+      font-size: 11.5px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+      color: var(--purple-2); margin-bottom: 16px;
+    }
+    .hero h1 {
+      font-size: clamp(28px, 4.5vw, 48px);
+      font-weight: 800; letter-spacing: -1.6px; line-height: 1.1; margin-bottom: 14px;
+    }
+    .grad-text {
+      background: var(--grad-2);
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-sub { font-size: 16px; color: var(--txt-2); max-width: 560px; margin: 0 auto 32px; }
+
+    /* ── Stat cards ──────────────────────────────────────────────────────── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px; margin-bottom: 48px;
+    }
+    .stat-card {
+      padding: 22px 20px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); backdrop-filter: blur(14px);
+      transition: all .28s cubic-bezier(.4,0,.2,1);
+      cursor: default;
+    }
+    .stat-card:hover {
+      border-color: var(--border-2); background: var(--surface-2);
+      transform: translateY(-3px); box-shadow: var(--shadow);
+    }
+    .stat-icon { font-size: 22px; margin-bottom: 10px; }
+    .stat-val {
+      font-size: 32px; font-weight: 800; letter-spacing: -1.5px;
+      line-height: 1; margin-bottom: 6px;
+    }
+    .stat-val.blue   { color: var(--blue-2); }
+    .stat-val.purple { color: var(--purple-2); }
+    .stat-val.cyan   { color: var(--cyan); }
+    .stat-val.green  { color: var(--green); }
+    .stat-val.amber  { color: var(--amber); }
+    .stat-val.red    { color: var(--red); }
+    .stat-lbl {
+      font-size: 12px; color: var(--txt-3); font-weight: 600;
+      text-transform: uppercase; letter-spacing: .6px;
+    }
+
+    /* ── Section heads ───────────────────────────────────────────────────── */
+    .sec-head { margin-bottom: 28px; }
+    .sec-head h2 {
+      font-size: clamp(20px, 2.8vw, 28px); font-weight: 800;
+      letter-spacing: -1px; margin-bottom: 6px;
+    }
+    .sec-head p { color: var(--txt-2); font-size: 14.5px; }
+
+    /* ── Tabs ────────────────────────────────────────────────────────────── */
+    .tabs {
+      display: flex; gap: 6px; flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+    .tab {
+      padding: 9px 18px; border-radius: 11px; font-size: 13.5px; font-weight: 600;
+      background: var(--surface); border: 1px solid var(--border); color: var(--txt-2);
+      transition: all .2s; white-space: nowrap;
+    }
+    .tab:hover { border-color: var(--border-2); color: var(--txt); transform: translateY(-1px); }
+    .tab.active {
+      background: var(--grad); border-color: transparent; color: #fff;
+      box-shadow: 0 4px 18px -6px rgba(99,102,241,.7);
+    }
+
+    /* ── Search ──────────────────────────────────────────────────────────── */
+    .search-bar { position: relative; margin-bottom: 20px; }
+    .search-input {
+      width: 100%; padding: 14px 20px 14px 48px;
+      border-radius: 14px; background: var(--surface);
+      border: 1px solid var(--border-2); color: var(--txt); font-size: 14.5px;
+      outline: none; transition: all .25s; backdrop-filter: blur(14px);
+    }
+    .search-input::placeholder { color: var(--txt-3); }
+    .search-input:focus {
+      border-color: rgba(99,102,241,.6);
+      box-shadow: 0 0 0 4px rgba(99,102,241,.12);
+      background: var(--surface-2);
+    }
+    .search-icon {
+      position: absolute; left: 18px; top: 50%; transform: translateY(-50%);
+      color: var(--txt-3); pointer-events: none; font-size: 16px;
+    }
+
+    /* ── Records grid ────────────────────────────────────────────────────── */
+    .records-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 18px; margin-bottom: 40px;
+    }
+    .record-card {
+      padding: 22px; display: flex; flex-direction: column;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); backdrop-filter: blur(14px);
+      transition: all .28s cubic-bezier(.4,0,.2,1); position: relative; overflow: hidden;
+    }
+    .record-card:hover {
+      border-color: var(--border-2); background: var(--surface-2);
+      transform: translateY(-3px); box-shadow: var(--shadow);
+    }
+    .record-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+      background: var(--grad); opacity: 0; transition: opacity .28s;
+    }
+    .record-card:hover::before { opacity: 1; }
+
+    .card-top { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 12px; }
+    .card-logo {
+      width: 48px; height: 48px; border-radius: 13px; flex-shrink: 0;
+      background: var(--grad); display: grid; place-items: center;
+      font-weight: 800; font-size: 16px; color: #fff; letter-spacing: -.5px;
+    }
+    .card-logo.guide  { background: linear-gradient(135deg, #22d3ee, #3b82f6); }
+    .card-logo.game   { background: linear-gradient(135deg, #8b5cf6, #ec4899); }
+    .card-logo.product{ background: linear-gradient(135deg, #34d399, #3b82f6); }
+    .card-logo.page   { background: linear-gradient(135deg, #6b768f, #3b82f6); }
+
+    .card-title { font-size: 15.5px; font-weight: 700; letter-spacing: -.3px; margin-bottom: 4px; line-height: 1.3; }
+    .cat-chip {
+      display: inline-block; padding: 3px 9px; border-radius: 7px;
+      font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
+      background: rgba(99,102,241,.14); color: var(--purple-2); border: 1px solid rgba(99,102,241,.2);
+    }
+    .cat-chip.guide   { background: rgba(34,211,238,.12); color: var(--cyan); border-color: rgba(34,211,238,.2); }
+    .cat-chip.game    { background: rgba(139,92,246,.14); color: var(--purple-2); border-color: rgba(139,92,246,.25); }
+    .cat-chip.product { background: rgba(52,211,153,.1); color: var(--green); border-color: rgba(52,211,153,.2); }
+
+    .card-desc { font-size: 13.5px; color: var(--txt-2); line-height: 1.6; margin-bottom: 14px; flex: 1; }
+    .card-url {
+      font-size: 12px; color: var(--blue-2); display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 12px; border-radius: 8px;
+      background: rgba(59,130,246,.08); border: 1px solid rgba(59,130,246,.18);
+      transition: all .2s; width: fit-content; word-break: break-all;
+    }
+    .card-url:hover { background: rgba(59,130,246,.15); }
+
+    .type-badge {
+      position: absolute; top: 14px; right: 14px;
+      padding: 3px 8px; border-radius: 6px;
+      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
+      background: rgba(59,130,246,.12); color: var(--blue-2); border: 1px solid rgba(59,130,246,.2);
+    }
+
+    /* ── Sitemap table ───────────────────────────────────────────────────── */
+    .tbl-wrap {
+      overflow-x: auto; border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th {
+      padding: 12px 16px; text-align: left;
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px;
+      color: var(--txt-3); border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    td {
+      padding: 12px 16px; border-bottom: 1px solid var(--border); color: var(--txt-2);
+      max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,.02); }
+    .status-ok   { color: var(--green); font-weight: 700; }
+    .status-err  { color: var(--red);   font-weight: 700; }
+    .status-warn { color: var(--amber); font-weight: 700; }
+
+    /* ── Color palette section ───────────────────────────────────────────── */
+    .palette-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; margin-bottom: 40px; }
+    .swatch {
+      border-radius: var(--radius-sm); overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .swatch-color { height: 72px; }
+    .swatch-info { padding: 12px 14px; background: var(--surface); }
+    .swatch-name { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+    .swatch-hex  { font-size: 11.5px; color: var(--txt-3); font-family: ui-monospace, monospace; }
+
+    /* ── Schema code blocks ──────────────────────────────────────────────── */
+    .code-block {
+      background: var(--bg-3); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px 24px;
+      font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+      font-size: 13px; line-height: 1.7; color: var(--txt-2);
+      overflow-x: auto; margin-bottom: 24px;
+      white-space: pre;
+    }
+    .code-block .kw  { color: var(--purple-2); }
+    .code-block .str { color: var(--green); }
+    .code-block .num { color: var(--amber); }
+    .code-block .cmt { color: var(--txt-3); font-style: italic; }
+    .code-block .key { color: var(--blue-2); }
+
+    /* ── Architecture diagram ────────────────────────────────────────────── */
+    .arch-flow {
+      display: flex; gap: 0; align-items: center; flex-wrap: wrap;
+      margin: 24px 0 40px; justify-content: center;
+    }
+    .arch-node {
+      padding: 12px 20px; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--border-2);
+      font-size: 13.5px; font-weight: 600; color: var(--txt);
+      text-align: center; min-width: 120px;
+    }
+    .arch-node.highlight { background: var(--grad); border-color: transparent; color: #fff; }
+    .arch-arrow { font-size: 18px; color: var(--txt-3); padding: 0 8px; }
+
+    /* ── Ethical badge ───────────────────────────────────────────────────── */
+    .ethics-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-bottom: 40px; }
+    .ethics-item {
+      display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    }
+    .ethics-icon { font-size: 20px; flex-shrink: 0; margin-top: 2px; }
+    .ethics-text { font-size: 13.5px; color: var(--txt-2); line-height: 1.5; }
+    .ethics-text strong { color: var(--txt); display: block; font-size: 14px; margin-bottom: 3px; }
+
+    /* ── Footer ──────────────────────────────────────────────────────────── */
+    .footer {
+      border-top: 1px solid var(--border); margin-top: 80px;
+      background: rgba(6,9,18,.6); backdrop-filter: blur(10px);
+      padding: 32px 0;
+    }
+    .footer-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+    .footer-txt { font-size: 13px; color: var(--txt-3); }
+    .footer-links { display: flex; gap: 20px; }
+    .footer-links a { font-size: 13px; color: var(--txt-3); transition: color .2s; }
+    .footer-links a:hover { color: var(--blue-2); }
+
+    /* ── Loader ──────────────────────────────────────────────────────────── */
+    .loader {
+      display: flex; justify-content: center; align-items: center; padding: 60px;
+    }
+    .spinner {
+      width: 38px; height: 38px; border-radius: 50%;
+      border: 3px solid var(--border);
+      border-top-color: var(--blue);
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Empty state ─────────────────────────────────────────────────────── */
+    .empty { text-align: center; padding: 60px 24px; }
+    .empty-icon { font-size: 42px; margin-bottom: 14px; opacity: .5; }
+    .empty h3 { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    .empty p { color: var(--txt-3); font-size: 14px; max-width: 380px; margin: 0 auto; }
+
+    /* ── Toast ───────────────────────────────────────────────────────────── */
+    .toast-wrap { position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
+    .toast {
+      padding: 14px 18px; border-radius: 13px;
+      background: rgba(15,20,36,.96); border: 1px solid var(--border-2);
+      backdrop-filter: blur(16px); box-shadow: var(--shadow);
+      font-size: 14px; font-weight: 500; display: flex; gap: 10px; align-items: center;
+      animation: slideUp .3s cubic-bezier(.4,0,.2,1);
+    }
+    @keyframes slideUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+    .toast.success { border-color: rgba(52,211,153,.35); }
+    .toast.error   { border-color: rgba(248,113,113,.35); }
+    .toast-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .toast.success .toast-dot { background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .toast.error   .toast-dot { background: var(--red);   box-shadow: 0 0 10px var(--red); }
+
+    /* ── Section separator ───────────────────────────────────────────────── */
+    .divider { height: 1px; background: var(--border); margin: 48px 0; }
+
+    /* ── Responsive ──────────────────────────────────────────────────────── */
+    @media (max-width: 640px) {
+      .records-grid { grid-template-columns: 1fr; }
+      .arch-flow    { flex-direction: column; }
+      .arch-arrow   { transform: rotate(90deg); }
+    }
+    @media (max-width: 900px) {
+      .footer-inner { flex-direction: column; text-align: center; }
+    }
+
+    /* Sections */
+    .section { padding: 0 0 56px; }
+    .section:first-of-type { padding-top: 0; }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ─────────────────────────────────────────────────────────────── -->
+<header class="header">
+  <div class="wrap header-inner">
+    <div class="logo">
+      <div class="logo-mark">WD</div>
+      <div>
+        <div class="logo-name">Waris Digital Hub</div>
+        <div class="logo-tag">Scraper Dashboard</div>
+      </div>
+    </div>
+    <div class="header-badge">
+      <div class="dot-pulse"></div>
+      Analysis Tool
+    </div>
+  </div>
+</header>
+
+<!-- ── Hero ───────────────────────────────────────────────────────────────── -->
+<section class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Web Scraping &amp; Structural Analysis</div>
+    <h1>
+      <span class="grad-text">Waris Digital Hub</span><br>
+      Scraper Dashboard
+    </h1>
+    <p class="hero-sub">
+      Playwright + Cheerio + Supabase · Static HTML + JavaScript · Digital Resource Directory
+    </p>
+  </div>
+</section>
+
+<!-- ── Main ───────────────────────────────────────────────────────────────── -->
+<main>
+  <div class="wrap">
+
+    <!-- Stats -->
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-card"><div class="stat-icon">🌐</div><div class="stat-val blue" id="s-visited">—</div><div class="stat-lbl">Pages Visited</div></div>
+      <div class="stat-card"><div class="stat-icon">✅</div><div class="stat-val green" id="s-success">—</div><div class="stat-lbl">Successful</div></div>
+      <div class="stat-card"><div class="stat-icon">📄</div><div class="stat-val purple" id="s-unique">—</div><div class="stat-lbl">Unique Records</div></div>
+      <div class="stat-card"><div class="stat-icon">📖</div><div class="stat-val cyan" id="s-guides">—</div><div class="stat-lbl">Guide Records</div></div>
+      <div class="stat-card"><div class="stat-icon">🛠</div><div class="stat-val blue" id="s-tools">—</div><div class="stat-lbl">Tool Records</div></div>
+      <div class="stat-card"><div class="stat-icon">🎮</div><div class="stat-val purple" id="s-games">—</div><div class="stat-lbl">Game Records</div></div>
+      <div class="stat-card"><div class="stat-icon">❌</div><div class="stat-val red" id="s-failed">—</div><div class="stat-lbl">Failed URLs</div></div>
+      <div class="stat-card"><div class="stat-icon">🔁</div><div class="stat-val amber" id="s-dupes">—</div><div class="stat-lbl">Duplicates</div></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Records section -->
+    <div class="section">
+      <div class="sec-head">
+        <h2>Scraped Records</h2>
+        <p>All structured records discovered and normalised from the live site</p>
+      </div>
+
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input class="search-input" id="search-input" type="text" placeholder="Search records by name, type, category…">
+      </div>
+
+      <div class="tabs" id="type-tabs">
+        <button class="tab active" data-type="all">All</button>
+        <button class="tab" data-type="guide">Guides</button>
+        <button class="tab" data-type="tool">Tools</button>
+        <button class="tab" data-type="game">Games</button>
+        <button class="tab" data-type="product">Products</button>
+        <button class="tab" data-type="page">Pages</button>
+      </div>
+
+      <div class="records-grid" id="records-grid">
+        <div class="loader"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Sitemap table -->
+    <div class="section">
+      <div class="sec-head">
+        <h2>Site Map</h2>
+        <p>All discovered URLs with page type, HTTP status and crawl depth</p>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>URL</th>
+              <th>Page Type</th>
+              <th>Status</th>
+              <th>Depth</th>
+              <th>Public</th>
+            </tr>
+          </thead>
+          <tbody id="sitemap-tbody">
+            <tr><td colspan="5"><div class="loader"><div class="spinner"></div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Scraper architecture -->
+    <div class="section">
+      <div class="sec-head">
+        <h2>Scraper Architecture</h2>
+        <p>Data flow from live website to structured database</p>
+      </div>
+      <div class="arch-flow">
+        <div class="arch-node">🌐 Website</div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node">🤖 robots.txt</div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node highlight">🎭 Playwright</div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node">🎋 Cheerio</div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node">🏷 Classify</div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node">📐 Normalize</div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node highlight">🗄 Supabase</div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Color scheme -->
+    <div class="section">
+      <div class="sec-head">
+        <h2>Exact Color Scheme</h2>
+        <p>Extracted directly from live CSS variables at <code style="font-size:12px;color:var(--cyan)">httpswarisalidigitalhub.com</code></p>
+      </div>
+      <div class="palette-grid">
+        <div class="swatch">
+          <div class="swatch-color" style="background:#060912"></div>
+          <div class="swatch-info"><div class="swatch-name">Background</div><div class="swatch-hex">--bg: #060912</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#0a0e1a"></div>
+          <div class="swatch-info"><div class="swatch-name">Background 2</div><div class="swatch-hex">--bg-2: #0a0e1a</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#0f1424"></div>
+          <div class="swatch-info"><div class="swatch-name">Background 3</div><div class="swatch-hex">--bg-3: #0f1424</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#3b82f6"></div>
+          <div class="swatch-info"><div class="swatch-name">Blue (Primary)</div><div class="swatch-hex">--blue: #3b82f6</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#60a5fa"></div>
+          <div class="swatch-info"><div class="swatch-name">Blue Light</div><div class="swatch-hex">--blue-2: #60a5fa</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#8b5cf6"></div>
+          <div class="swatch-info"><div class="swatch-name">Purple</div><div class="swatch-hex">--purple: #8b5cf6</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#a78bfa"></div>
+          <div class="swatch-info"><div class="swatch-name">Purple Light</div><div class="swatch-hex">--purple-2: #a78bfa</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#22d3ee"></div>
+          <div class="swatch-info"><div class="swatch-name">Cyan</div><div class="swatch-hex">--cyan: #22d3ee</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#34d399"></div>
+          <div class="swatch-info"><div class="swatch-name">Green</div><div class="swatch-hex">--green: #34d399</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#fbbf24"></div>
+          <div class="swatch-info"><div class="swatch-name">Amber</div><div class="swatch-hex">--amber: #fbbf24</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#f87171"></div>
+          <div class="swatch-info"><div class="swatch-name">Red</div><div class="swatch-hex">--red: #f87171</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:linear-gradient(135deg,#3b82f6,#8b5cf6)"></div>
+          <div class="swatch-info"><div class="swatch-name">Gradient (Primary)</div><div class="swatch-hex">135deg #3b82f6→#8b5cf6</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:linear-gradient(135deg,#22d3ee,#3b82f6,#8b5cf6)"></div>
+          <div class="swatch-info"><div class="swatch-name">Gradient 2</div><div class="swatch-hex">#22d3ee→#3b82f6→#8b5cf6</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#e8edf7"></div>
+          <div class="swatch-info"><div class="swatch-name">Text Primary</div><div class="swatch-hex">--txt: #e8edf7</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#a3aec4"></div>
+          <div class="swatch-info"><div class="swatch-name">Text Secondary</div><div class="swatch-hex">--txt-2: #a3aec4</div></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#6b768f"></div>
+          <div class="swatch-info"><div class="swatch-name">Text Muted</div><div class="swatch-hex">--txt-3: #6b768f</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- JSON schema -->
+    <div class="section">
+      <div class="sec-head">
+        <h2>Record Schema (JSON)</h2>
+        <p>Canonical schema used for every scraped record</p>
+      </div>
+      <div class="code-block"><span class="cmt">// Example: guide record</span>
+{
+  <span class="key">"record_id"</span>:         <span class="str">"guide-0"</span>,
+  <span class="key">"record_type"</span>:       <span class="str">"guide"</span>,
+  <span class="key">"name"</span>:              <span class="str">"ChatGPT Beginner Guide"</span>,
+  <span class="key">"title"</span>:             <span class="str">"ChatGPT Beginner Guide"</span>,
+  <span class="key">"category"</span>:          <span class="str">"AI Basics"</span>,
+  <span class="key">"subcategory"</span>:       <span class="kw">null</span>,
+  <span class="key">"description"</span>:       <span class="str">"..."</span>,
+  <span class="key">"tags"</span>:              [<span class="str">"AI"</span>, <span class="str">"ChatGPT"</span>, <span class="str">"beginner"</span>],
+  <span class="key">"features"</span>:          [],
+  <span class="key">"use_cases"</span>:         [],
+  <span class="key">"pricing"</span>:           <span class="kw">null</span>,
+  <span class="key">"price"</span>:             <span class="kw">null</span>,
+  <span class="key">"currency"</span>:          <span class="kw">null</span>,
+  <span class="key">"official_url"</span>:      <span class="kw">null</span>,
+  <span class="key">"listing_url"</span>:       <span class="str">"https://httpswarisalidigitalhub.com/guide.html?guide=0"</span>,
+  <span class="key">"image_url"</span>:         <span class="kw">null</span>,
+  <span class="key">"logo_url"</span>:          <span class="kw">null</span>,
+  <span class="key">"rating"</span>:            <span class="kw">null</span>,
+  <span class="key">"review_count"</span>:      <span class="kw">null</span>,
+  <span class="key">"featured"</span>:          <span class="kw">false</span>,
+  <span class="key">"affiliate"</span>:         <span class="kw">false</span>,
+  <span class="key">"published_date"</span>:    <span class="kw">null</span>,
+  <span class="key">"updated_date"</span>:      <span class="kw">null</span>,
+  <span class="key">"scraped_at"</span>:        <span class="str">"2026-10-09T16:46:07Z"</span>
+}</div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Ethical scraping -->
+    <div class="section">
+      <div class="sec-head">
+        <h2>Ethical Scraping Policy</h2>
+        <p>All constraints enforced at runtime in the crawler</p>
+      </div>
+      <div class="ethics-grid">
+        <div class="ethics-item"><div class="ethics-icon">✅</div><div class="ethics-text"><strong>Public pages only</strong>No authentication, no private routes accessed.</div></div>
+        <div class="ethics-item"><div class="ethics-icon">🤖</div><div class="ethics-text"><strong>robots.txt respected</strong>Checked at runtime before crawling begins.</div></div>
+        <div class="ethics-item"><div class="ethics-icon">🔒</div><div class="ethics-text"><strong>No login/auth bypass</strong>/login, /admin, /dashboard are excluded.</div></div>
+        <div class="ethics-item"><div class="ethics-icon">📝</div><div class="ethics-text"><strong>No form submissions</strong>Forms are read structurally, never submitted.</div></div>
+        <div class="ethics-item"><div class="ethics-icon">⏱</div><div class="ethics-text"><strong>Rate limited</strong>1200ms delay between requests by default.</div></div>
+        <div class="ethics-item"><div class="ethics-icon">🛡</div><div class="ethics-text"><strong>No CAPTCHA bypass</strong>Crawler stops when challenged.</div></div>
+        <div class="ethics-item"><div class="ethics-icon">🚫</div><div class="ethics-text"><strong>No admin actions</strong>Read-only — the site is never modified.</div></div>
+        <div class="ethics-item"><div class="ethics-icon">🔐</div><div class="ethics-text"><strong>No personal data</strong>Only public content is harvested.</div></div>
+      </div>
+    </div>
+
+  </div><!-- /wrap -->
+</main>
+
+<!-- ── Footer ──────────────────────────────────────────────────────────────── -->
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <div class="footer-txt">
+      Waris Digital Hub — Web Scraping &amp; Structural Analysis · Academic Assignment
+    </div>
+    <div class="footer-links">
+      <a href="https://httpswarisalidigitalhub.com/" target="_blank">Live Site ↗</a>
+      <a href="/api/records"  target="_blank">API /records ↗</a>
+      <a href="/api/summary"  target="_blank">API /summary ↗</a>
+      <a href="/api/sitemap"  target="_blank">API /sitemap ↗</a>
+    </div>
+  </div>
+</footer>
+
+<!-- ── Toast wrapper ───────────────────────────────────────────────────────── -->
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<!-- ── JavaScript ─────────────────────────────────────────────────────────── -->
+<script>
+  /* ── Utility ────────────────────────────────────────────────────────────── */
+  function qs(sel, ctx = document) { return ctx.querySelector(sel); }
+  function qsa(sel, ctx = document) { return [...ctx.querySelectorAll(sel)]; }
+
+  function toast(msg, type = 'success') {
+    const wrap = qs('#toast-wrap');
+    const el   = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.innerHTML = `<div class="toast-dot"></div><span>${msg}</span>`;
+    wrap.appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+
+  function logoChar(name) {
+    return (name || '?').trim().charAt(0).toUpperCase();
+  }
+
+  /* ── Load summary ───────────────────────────────────────────────────────── */
+  async function loadSummary() {
+    try {
+      const r = await fetch('/api/summary');
+      const s = await r.json();
+      if (!s || !s.crawled_at) return;
+
+      qs('#s-visited').textContent = s.pages_visited   ?? '—';
+      qs('#s-success').textContent = s.successful       ?? '—';
+      qs('#s-unique') .textContent = s.unique_records   ?? '—';
+      qs('#s-guides') .textContent = s.guide_records    ?? '—';
+      qs('#s-tools')  .textContent = s.tool_records     ?? '—';
+      qs('#s-games')  .textContent = s.game_records     ?? '—';
+      qs('#s-failed') .textContent = s.failed           ?? '—';
+      qs('#s-dupes')  .textContent = s.duplicates       ?? '—';
+
+      toast(`Crawl data loaded · ${s.unique_records} records`);
+    } catch {
+      toast('Run `npm run scrape` to generate output data', 'error');
+    }
+  }
+
+  /* ── Load records ───────────────────────────────────────────────────────── */
+  let allRecords = [];
+  let activeType = 'all';
+  let searchTerm = '';
+
+  function renderCards(records) {
+    const grid = qs('#records-grid');
+    if (!records.length) {
+      grid.innerHTML = `
+        <div class="empty" style="grid-column:1/-1">
+          <div class="empty-icon">📭</div>
+          <h3>No records found</h3>
+          <p>Run <code>npm run scrape</code> to populate data, or adjust your filter.</p>
+        </div>`;
+      return;
+    }
+
+    grid.innerHTML = records.slice(0, 120).map(r => {
+      const type  = r.record_type || 'page';
+      const title = r.name || r.title || r.h1 || r.url || 'Untitled';
+      const desc  = r.description || r.short_description || '';
+      const cat   = r.category || r.page_type || type;
+      const url   = r.listing_url || r.url || '';
+
+      return `
+        <article class="record-card">
+          <div class="type-badge">${type}</div>
+          <div class="card-top">
+            <div class="card-logo ${type}">${logoChar(title)}</div>
+            <div>
+              <div class="card-title">${esc(title)}</div>
+              <span class="cat-chip ${type}">${esc(cat)}</span>
+            </div>
+          </div>
+          ${desc ? `<p class="card-desc">${esc(desc.slice(0, 160))}${desc.length > 160 ? '…' : ''}</p>` : ''}
+          ${url ? `<a class="card-url" href="${esc(url)}" target="_blank">🔗 ${esc(url.replace('https://httpswarisalidigitalhub.com',''))}</a>` : ''}
+        </article>`;
+    }).join('');
+  }
+
+  function filterRecords() {
+    let f = allRecords;
+    if (activeType !== 'all') f = f.filter(r => r.record_type === activeType);
+    if (searchTerm) {
+      const q = searchTerm.toLowerCase();
+      f = f.filter(r =>
+        (r.name        || '').toLowerCase().includes(q) ||
+        (r.title       || '').toLowerCase().includes(q) ||
+        (r.description || '').toLowerCase().includes(q) ||
+        (r.category    || '').toLowerCase().includes(q) ||
+        (r.record_type || '').toLowerCase().includes(q)
+      );
+    }
+    renderCards(f);
+  }
+
+  async function loadRecords() {
+    qs('#records-grid').innerHTML = '<div class="loader"><div class="spinner"></div></div>';
+    try {
+      const r   = await fetch('/api/records');
+      allRecords = await r.json();
+      filterRecords();
+    } catch {
+      qs('#records-grid').innerHTML = `
+        <div class="empty" style="grid-column:1/-1">
+          <div class="empty-icon">⚙️</div>
+          <h3>No data yet</h3>
+          <p>Start the scraper: <code>npm run scrape</code></p>
+        </div>`;
+    }
+  }
+
+  /* ── Tabs ───────────────────────────────────────────────────────────────── */
+  qsa('#type-tabs .tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      qsa('#type-tabs .tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeType = btn.dataset.type;
+      filterRecords();
+    });
+  });
+
+  /* ── Search ─────────────────────────────────────────────────────────────── */
+  qs('#search-input').addEventListener('input', e => {
+    searchTerm = e.target.value;
+    filterRecords();
+  });
+
+  /* ── Sitemap ────────────────────────────────────────────────────────────── */
+  async function loadSitemap() {
+    const tbody = qs('#sitemap-tbody');
+    try {
+      const r    = await fetch('/api/sitemap');
+      const rows = await r.json();
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--txt-3)">Run <code>npm run scrape</code> to generate sitemap</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(row => {
+        const statusClass = row.status === '200' ? 'status-ok' : row.status ? 'status-warn' : 'status-err';
+        return `
+          <tr>
+            <td title="${esc(row.url)}">${esc(row.url)}</td>
+            <td>${esc(row.page_type || '—')}</td>
+            <td class="${statusClass}">${row.status || '—'}</td>
+            <td>${row.depth ?? '—'}</td>
+            <td>${row.is_public === 'true' ? '✅' : '🔒'}</td>
+          </tr>`;
+      }).join('');
+    } catch {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:32px;color:var(--txt-3)">Sitemap not available</td></tr>`;
+    }
+  }
+
+  /* ── Escape HTML ────────────────────────────────────────────────────────── */
+  function esc(str) {
+    return String(str || '')
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  /* ── Init ───────────────────────────────────────────────────────────────── */
+  (async () => {
+    await Promise.all([loadSummary(), loadRecords(), loadSitemap()]);
+  })();
+</script>
+
+</body>
+</html>
